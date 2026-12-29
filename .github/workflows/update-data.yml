@@ -1,0 +1,35 @@
+name: Update the data
+
+# By hand only: every run downloads the whole export from Open Food Facts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m unittest
+      - name: Get the last manifest, to compare the counts
+        run: |
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[].assets[].name')
+          if grep -qx products.json <<< "$published"; then
+            gh release download data --pattern products.json --dir last
+            echo "last_manifest=--last-manifest last/products.json" >> "$GITHUB_ENV"
+          fi
+      - name: Convert and check
+        run: python -u -m converter out $last_manifest
+      - name: Replace the published files
+        run: ./publish.sh out
