@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from converter.export import NUTRIENT_COLUMNS
-from converter.product import MANDATORY
+from converter.product import MANDATORY, SERVING_KINDS
 
 # A tenth less than last time means that something broke, not that people deleted products.
 LEAST_SHARE_OF_LAST_TIME = 0.9
@@ -21,6 +21,8 @@ KEYS = {
     "brand": str,
     "unit": str,
     "packageSize": float,
+    "servingKind": str,
+    "servingSize": float,
     "scans": int,
     "countries": list,
     **dict.fromkeys(NUTRIENT_COLUMNS, float),
@@ -95,6 +97,8 @@ def _check_format(product: dict[str, Any]) -> None:
         raise CheckFailed(f"Wrong barcode or unit in {product}")
     if not all(isinstance(country, str) and _COUNTRY.fullmatch(country) for country in product.get("countries", [])):
         raise CheckFailed(f"Wrong country in {product}")
+    if ("servingKind" in product) != ("servingSize" in product) or product.get("servingKind", "piece") not in SERVING_KINDS:
+        raise CheckFailed(f"Wrong serving in {product}")
     if _CONTROL.search(product["name"] + product.get("brand", "")):
         raise CheckFailed(f"Control characters in {product}")
 

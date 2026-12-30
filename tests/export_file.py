@@ -13,6 +13,7 @@ OATS = {
     "quantity": "500 g",
     "product_quantity": "500",
     "serving_size": "50 g",
+    "serving_quantity": "50",
     "unique_scans_n": "7",
     "countries_tags": "en:germany,en:united-kingdom",
     "energy-kcal_100g": "372",

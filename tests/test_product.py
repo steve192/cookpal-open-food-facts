@@ -14,6 +14,8 @@ class ProductTest(unittest.TestCase):
                 "brand": "Example Mill",
                 "unit": "g",
                 "packageSize": 500.0,
+                "servingKind": "portion",
+                "servingSize": 50.0,
                 "scans": 7,
                 "countries": ["germany", "united-kingdom"],
                 "energyKcal": 372.0,
@@ -31,7 +33,7 @@ class ProductTest(unittest.TestCase):
         product = product_of(
             OATS
             | dict.fromkeys(
-                ("brands", "product_quantity", "countries_tags", "saturated-fat_100g", "sugars_100g", "fiber_100g", "salt_100g"), ""
+                ("brands", "product_quantity", "serving_quantity", "countries_tags", "saturated-fat_100g", "sugars_100g", "fiber_100g", "salt_100g"), ""
             )
         )
 
@@ -130,6 +132,30 @@ class ProductTest(unittest.TestCase):
         for size in ("0", "-5", "100001", "many"):
             with self.subTest(size):
                 self.assertNotIn("packageSize", product_of(OATS | {"product_quantity": size}))
+
+    def test_a_serving_that_is_counted_becomes_one_of_it(self):
+        for text, quantity, kind, size in (
+            ("2 cookies (28 g)", "28", "piece", 14),
+            ("30g (3 Kekse)", "30", "piece", 10),
+            ("3 thin slices (25 g)", "25", "slice", 8.3),
+            ("1 Scheibe (100 g)", "100", "slice", 100),
+            ("1 bar (28 g)", "28.000000000000004", "bar", 28),
+            ("1 tranche de 40g", "40", "slice", 40),
+            ("1/2 slice (20 g)", "20", "portion", 20),
+            ("1.5 bars (60 g)", "60", "portion", 60),
+            ("1 barrel (60 g)", "60", "portion", 60),
+            ("1 cup (240 ml)", "240", "portion", 240),
+        ):
+            with self.subTest(text):
+                product = product_of(OATS | {"serving_size": text, "serving_quantity": quantity})
+                self.assertEqual((product["servingKind"], product["servingSize"]), (kind, size))
+
+    def test_leaves_out_a_serving_that_says_nothing_new(self):
+        for quantity in ("", "0", "-5", "100", "500", "750", "many", "0.01"):
+            with self.subTest(quantity):
+                product = product_of(OATS | {"serving_size": f"{quantity} g", "serving_quantity": quantity})
+                self.assertTrue(product.keys().isdisjoint({"servingKind", "servingSize"}))
+        self.assertNotIn("servingSize", product_of(OATS | {"product_quantity": "", "serving_quantity": "1500"}))
 
     def assert_left_out(self, change, reason):
         with self.assertRaises(LeftOut) as raised:

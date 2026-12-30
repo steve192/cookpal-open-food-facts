@@ -109,6 +109,8 @@ class ConvertTest(unittest.TestCase):
             product | {"name": "a\tb"},
             product | {"countries": ["Germany"]},
             product | {"countries": [1]},
+            product | {"servingKind": "crumb"},
+            {key: value for key, value in product.items() if key != "servingSize"},
             {key: value for key, value in product.items() if key != "protein"},
         ):
             with self.subTest(broken), self.assertRaises(CheckFailed):

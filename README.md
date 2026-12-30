@@ -1,7 +1,7 @@
 # Open Food Facts data for CookPal
 
 The packaged foods of [Open Food Facts](https://world.openfoodfacts.org) in a small file:
-barcode, name, brand, package size, countries and the values of the nutrition table. CookPal servers that
+barcode, name, brand, package and serving size, countries and the values of the nutrition table. CookPal servers that
 have Open Food Facts turned on download it from here.
 
 **[Download the current data](https://github.com/steve192/cookpal-open-food-facts/releases/tag/data)**
@@ -23,13 +23,14 @@ Something is wrong with a product? Please correct it at
 licence and the day of the export. Every other line is a product:
 
 ```json
-{"barcode":"4006381333931","name":"Invented oats","brand":"Example Mill","unit":"g","packageSize":500.0,"scans":7,"countries":["germany","united-kingdom"],"energyKcal":372.0,"fat":7.0,"saturatedFat":1.3,"carbohydrates":58.7,"sugar":0.7,"fibre":10.0,"protein":13.5,"salt":0.02}
+{"barcode":"4006381333931","name":"Invented oats","brand":"Example Mill","unit":"g","packageSize":500.0,"servingKind":"portion","servingSize":50.0,"scans":7,"countries":["germany","united-kingdom"],"energyKcal":372.0,"fat":7.0,"saturatedFat":1.3,"carbohydrates":58.7,"sugar":0.7,"fibre":10.0,"protein":13.5,"salt":0.02}
 ```
 
 | | |
 |---|---|
 | `barcode` | EAN-13 or EAN-8. A UPC-A gets its leading zero |
-| `unit` | `g` or `ml`: what the values are for 100 of, and what the package size is in |
+| `unit` | `g` or `ml`: what the values are for 100 of, and what the package and serving sizes are in |
+| `servingSize` | What one of `servingKind` holds: `piece`, `slice`, `bar`, or the `portion` the package names |
 | `scans` | How many people scanned it with Open Food Facts lately. Useful to sort by |
 | `countries` | Where it is sold, in English as Open Food Facts names them |
 | the nutrients | Per 100, calories in kcal and the rest in grams |
@@ -51,6 +52,9 @@ Values are taken over as they are, rounded to two decimals (calories to one). Le
 
 The export does not say whether values are for 100 g or 100 ml. That follows from the package size,
 or else from the serving size.
+
+A serving of "2 cookies (28 g)" becomes a `piece` of 14 g, where the text names something people
+count. Servings as large as the package are left out, and those of 100 without a count.
 
 ## Updating the data
 

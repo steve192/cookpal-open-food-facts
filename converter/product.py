@@ -17,6 +17,7 @@ MOST_GRAMS = 101
 LONGEST_NAME = 150
 LONGEST_BRAND = 100
 LARGEST_PACKAGE = 100_000
+LARGEST_SERVING = 1000
 
 _VOLUME = re.compile(
     r"\d\s*(?:m|c|d)?l\b|\d\s*(?:lt|ltr|fl\.?\s*oz|floz|lit(?:er|re)s?|litros?|gal|gallons?|pints?|quarts?|qt)\b",
@@ -25,6 +26,25 @@ _VOLUME = re.compile(
 _WEIGHT = re.compile(r"\d\s*(?:m|k)?g\b|\d\s*(?:gr|gm|grams?|grammes?|gramm|gramos|oz|lbs?)\b", re.IGNORECASE)
 # In English, as Open Food Facts names a country once it knows it; anything else was typed freely.
 _COUNTRY = re.compile(r"en:([a-z]+(?:-[a-z]+)*)")
+# What people count, in the languages most servings are written in
+_COUNTED = {
+    "slice": ("slices?", "scheiben?", "tranches?", "fett(?:a|e)", "rebanadas?", "sneetjes?"),
+    "bar": ("bars?", "riegel", "barres?", "barrett(?:a|e)", "barritas?", "repen"),
+    "piece": (
+        "pieces?", "pcs?", "stücke?", "stk", "pièces?", "morceaux?", "piezas?", "unidad(?:es)?", "unités?", "stuks?", "pezz(?:o|i)",
+        "cookies?", "biscuits?", "kekse?", "galletas?", "biscott(?:o|i)", "crackers?", "wafers?", "waffles?", "pancakes?",
+        "sandwich(?:es)?", "buns?", "rolls?", "bagels?", "tortillas?", "wraps?", "croissants?", "muffins?", "cupcakes?", "donuts?",
+        "brownies?", "cakes?", "eggs?", "sausages?", "patt(?:y|ies)", "burgers?", "meatballs?", "nuggets?", "fillets?", "sticks?",
+    ),
+}  # fmt: skip
+SERVING_KINDS = (*_COUNTED, "portion")
+# "2 cookies", "3 thin slices"; not the 2 of "1/2 slice" or of "1.2 bars"
+_COUNT = re.compile(
+    r"(?<![\d.,/])([1-9]\d?)\s*(?:[^\W\d]+\s+)?(?:"
+    + "|".join(f"(?P<{kind}>{'|'.join(words)})" for kind, words in _COUNTED.items())
+    + r")\b",
+    re.IGNORECASE,
+)
 _BARCODE = re.compile(r"[0-9]{8}|[0-9]{12}|[0-9]{13}")
 
 
@@ -40,12 +60,14 @@ def product_of(row: dict[str, str]) -> dict[str, Any]:
     if not name:
         raise LeftOut("no name")
     unit = _unit(row["quantity"], row["serving_size"])
+    package_size = _package_size(row["product_quantity"])
     product = {
         "barcode": barcode,
         "name": name,
         "brand": _text(row["brands"], LONGEST_BRAND),
         "unit": unit,
-        "packageSize": _package_size(row["product_quantity"]),
+        "packageSize": package_size,
+        **_serving(row, package_size),
         "scans": int(_number(row["unique_scans_n"]) or 0),
         "countries": _countries(row["countries_tags"]),
         **_nutrients(row, unit),
@@ -96,6 +118,23 @@ def _unit(quantity: str, serving_size: str) -> str:
 def _package_size(raw: str) -> float | None:
     size = _number(raw)
     return round(size, 1) if size and 0.1 <= size <= LARGEST_PACKAGE else None
+
+
+def _serving(row: dict[str, str], package_size: float | None) -> dict[str, Any]:
+    """What one piece of it is, or else what the package calls a serving. Nothing where that says no more than 100 or the package."""
+
+    size = _number(row["serving_quantity"])
+    if not size or size <= 0 or package_size and size >= package_size - 0.05:
+        return {}
+    counted = _COUNT.search(row["serving_size"])
+    if counted:
+        kind, size = counted.lastgroup, size / int(counted[1])
+    elif size == 100:
+        return {}
+    else:
+        kind = "portion"
+    size = round(size, 1)
+    return {"servingKind": kind, "servingSize": size} if 0.1 <= size <= LARGEST_SERVING else {}
 
 
 def _countries(raw: str) -> list[str]:

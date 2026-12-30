@@ -23,6 +23,7 @@ COLUMNS = (
     "quantity",
     "product_quantity",
     "serving_size",
+    "serving_quantity",
     "unique_scans_n",
     "countries_tags",
     *NUTRIENT_COLUMNS.values(),
