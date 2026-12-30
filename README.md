@@ -54,7 +54,8 @@ The export does not say whether values are for 100 g or 100 ml. That follows fro
 or else from the serving size.
 
 A serving of "2 cookies (28 g)" becomes a `piece` of 14 g, where the text names something people
-count. Servings as large as the package are left out, and those of 100 without a count.
+count. Servings as large as the package are left out, and so are those of 100 without a count and
+those in ml for a product in g or the other way round.
 
 ## Updating the data
 

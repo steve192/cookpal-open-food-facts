@@ -38,9 +38,15 @@ _COUNTED = {
     ),
 }  # fmt: skip
 SERVING_KINDS = (*_COUNTED, "portion")
+# In "30 g bar", "1 cup crackers" and "1 half bagel" the number does not count what follows
+_NOT_COUNTING = (
+    "[mk]?g", "gr", "gm", "gram(?:s|m|mes?|mi|os)?", "[mcd]?l", "fl", "oz", "ounces?", "lbs?", "[cm]m", "in", "inch(?:es)?",
+    "cups?", "tbsp", "tsp", "tablespoons?", "teaspoons?", "scoops?", "handfuls?", "half", "quarter",
+    "servings?", "portions?", "packs?", "packages?", "packets?", "pkg", "pouch(?:es)?", "sachets?", "bags?", "box(?:es)?", "containers?", "cans?", "trays?",
+)  # fmt: skip
 # "2 cookies", "3 thin slices"; not the 2 of "1/2 slice" or of "1.2 bars"
 _COUNT = re.compile(
-    r"(?<![\d.,/])([1-9]\d?)\s*(?:[^\W\d]+\s+)?(?:"
+    rf"(?<![\d.,/])([1-9]\d?)\s*(?:(?!(?:{'|'.join(_NOT_COUNTING)})\b)[^\W\d]+\s+)?(?:"
     + "|".join(f"(?P<{kind}>{'|'.join(words)})" for kind, words in _COUNTED.items())
     + r")\b",
     re.IGNORECASE,
@@ -67,7 +73,7 @@ def product_of(row: dict[str, str]) -> dict[str, Any]:
         "brand": _text(row["brands"], LONGEST_BRAND),
         "unit": unit,
         "packageSize": package_size,
-        **_serving(row, package_size),
+        **_serving(row, unit, package_size),
         "scans": int(_number(row["unique_scans_n"]) or 0),
         "countries": _countries(row["countries_tags"]),
         **_nutrients(row, unit),
@@ -120,10 +126,13 @@ def _package_size(raw: str) -> float | None:
     return round(size, 1) if size and 0.1 <= size <= LARGEST_PACKAGE else None
 
 
-def _serving(row: dict[str, str], package_size: float | None) -> dict[str, Any]:
+def _serving(row: dict[str, str], unit: str, package_size: float | None) -> dict[str, Any]:
     """What one piece of it is, or else what the package calls a serving. Nothing where that says no more than 100 or the package."""
 
     size = _number(row["serving_quantity"])
+    own, other = (_WEIGHT, _VOLUME) if unit == "g" else (_VOLUME, _WEIGHT)
+    if other.search(row["serving_size"]) and not own.search(row["serving_size"]):
+        return {}
     if not size or size <= 0 or package_size and size >= package_size - 0.05:
         return {}
     counted = _COUNT.search(row["serving_size"])

@@ -144,11 +144,27 @@ class ProductTest(unittest.TestCase):
             ("1/2 slice (20 g)", "20", "portion", 20),
             ("1.5 bars (60 g)", "60", "portion", 60),
             ("1 barrel (60 g)", "60", "portion", 60),
-            ("1 cup (240 ml)", "240", "portion", 240),
+            ("1 cup (240 g)", "240", "portion", 240),
+            ("2 cooked pancakes (80 g)", "80", "piece", 40),
+            ("30 g bar", "30", "portion", 30),
+            ("30g Riegel", "30", "portion", 30),
+            ("50 gram slice", "50", "portion", 50),
+            ("1 x 30 g bar", "30", "portion", 30),
+            ("1 cup crackers (30 g)", "30", "portion", 30),
+            ("1 half bagel (45 g)", "45", "portion", 45),
+            ("4 inch waffle (35 g)", "35", "portion", 35),
         ):
             with self.subTest(text):
                 product = product_of(OATS | {"serving_size": text, "serving_quantity": quantity})
                 self.assertEqual((product["servingKind"], product["servingSize"]), (kind, size))
+
+    def test_leaves_out_a_serving_in_the_other_unit(self):
+        for quantity, text in (("500 g", "1 cup (240 ml)"), ("750 ml", "1 slice (15 g)")):
+            with self.subTest(text):
+                product = product_of(OATS | {"quantity": quantity, "serving_size": text, "serving_quantity": "15"})
+                self.assertNotIn("servingSize", product)
+        both = product_of(OATS | {"serving_size": "1 cup (240 ml, 250 g)", "serving_quantity": "250"})
+        self.assertEqual(both["servingSize"], 250)
 
     def test_leaves_out_a_serving_that_says_nothing_new(self):
         for quantity in ("", "0", "-5", "100", "500", "750", "many", "0.01"):

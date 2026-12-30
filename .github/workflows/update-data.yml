@@ -14,8 +14,6 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
@@ -23,6 +21,8 @@ jobs:
           python-version: "3.14"
       - run: python -m unittest
       - name: Get the last manifest, to compare the counts
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           published=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[].assets[].name')
           if grep -qx products.json <<< "$published"; then
@@ -32,4 +32,6 @@ jobs:
       - name: Convert and check
         run: python -u -m converter out $last_manifest
       - name: Replace the published files
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./publish.sh out
